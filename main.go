@@ -10,6 +10,8 @@ import (
 	"syscall"
 	"time"
 
+	"ipi/internal/handler"
+
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 )
@@ -25,11 +27,7 @@ const (
 	middlewareTimeout = 10 * time.Second
 )
 
-func NotImplementedStub(w http.ResponseWriter, r *http.Request) {
-	http.Error(w, "not implemented", http.StatusNotImplemented)
-}
-
-func setupRouter() chi.Router {
+func setupRouter(h *handler.Handler) chi.Router {
 	r := chi.NewRouter()
 
 	r.Use(middleware.Logger)
@@ -41,17 +39,18 @@ func setupRouter() chi.Router {
 	})
 
 	r.Route("/api/v1", func(r chi.Router) {
-		r.Get("/ip", NotImplementedStub)
-		r.Get("/ip/{address}", NotImplementedStub)
+		r.Get("/ip", h.MyIP)
+		r.Get("/ip/{address}", h.IPInfo)
 	})
-
-	r.Post("/webhooks/telegram", NotImplementedStub)
+	r.Post("/webhooks/telegram", h.TelegramWebhook)
 
 	return r
 }
 
 func main() {
-	r := setupRouter()
+	h := handler.New()
+
+	r := setupRouter(h)
 
 	addr := net.JoinHostPort("localhost", httpPort)
 	server := &http.Server{
