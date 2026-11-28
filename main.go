@@ -25,6 +25,10 @@ const (
 	middlewareTimeout = 10 * time.Second
 )
 
+func NotImplementedStub(w http.ResponseWriter, r *http.Request) {
+	http.Error(w, "not implemented", http.StatusNotImplemented)
+}
+
 func setupRouter() chi.Router {
 	r := chi.NewRouter()
 
@@ -35,6 +39,13 @@ func setupRouter() chi.Router {
 	r.Get("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("Hello World!"))
 	})
+
+	r.Route("/api/v1", func(r chi.Router) {
+		r.Get("/ip", NotImplementedStub)
+		r.Get("/ip/{address}", NotImplementedStub)
+	})
+
+	r.Post("/webhooks/telegram", NotImplementedStub)
 
 	return r
 }
