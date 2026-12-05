@@ -13,6 +13,8 @@ import (
 
 	"ipi/internal/config"
 	"ipi/internal/handler"
+	"ipi/internal/ipinfo"
+	"ipi/internal/ipwhois"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -27,6 +29,13 @@ const (
 	middlewareTimeout = 10 * time.Second
 )
 
+const greetingText = `
+Hello, it's IP Info service, just a little pet project!
+Api:
+- GET /api/v1/ip - info about you external ip address
+- GET /api/v1/ip/:ip - info about ip address
+`
+
 func setupRouter(h *handler.Handler, isProd bool) chi.Router {
 	r := chi.NewRouter()
 
@@ -40,7 +49,7 @@ func setupRouter(h *handler.Handler, isProd bool) chi.Router {
 	}
 
 	r.Get("/", func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte("Hello World!"))
+		w.Write([]byte(greetingText))
 	})
 
 	r.Route("/api/v1", func(r chi.Router) {
@@ -59,7 +68,8 @@ func main() {
 		os.Exit(1)
 	}
 
-	h := handler.New()
+	svc := ipinfo.New(ipwhois.New())
+	h := handler.New(svc)
 
 	r := setupRouter(h, cfg.IsProduction())
 

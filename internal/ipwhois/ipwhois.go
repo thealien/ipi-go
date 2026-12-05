@@ -4,21 +4,24 @@ package ipwhois
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
 	"time"
 )
 
-var (
-	ErrNotFound           = errors.New("rates: pair not found")
-	ErrUnexpectedResponse = errors.New("rates: unexpected response")
-)
+type APIError struct {
+	Message string
+}
+
+func (e *APIError) Error() string {
+	return "ipwhois: " + e.Message
+}
 
 type Response struct {
-	IP            string  `json:"ip"`
 	Success       bool    `json:"success"`
+	Message       string  `json:"message"`
+	IP            string  `json:"ip"`
 	Type          string  `json:"type"`
 	Continent     string  `json:"continent"`
 	ContinentCode string  `json:"continent_code"`
@@ -40,9 +43,9 @@ type Response struct {
 		EmojiUnicode string `json:"emoji_unicode"`
 	} `json:"flag"`
 	Connection *struct {
-		Asn    int    `json:"asn"`
+		ASN    int    `json:"asn"`
 		Org    string `json:"org"`
-		Isp    string `json:"isp"`
+		ISP    string `json:"isp"`
 		Domain string `json:"domain"`
 	} `json:"connection"`
 	Timezone *struct {
@@ -50,7 +53,7 @@ type Response struct {
 		Abbr   string `json:"abbr"`
 		IsDst  bool   `json:"is_dst"`
 		Offset int    `json:"offset"`
-		Utc    string `json:"utc"`
+		UTC    string `json:"utc"`
 	} `json:"timezone"`
 	Readme string `json:"readme"`
 }
@@ -68,13 +71,13 @@ func New() *Client {
 }
 
 func (c *Client) Get(ctx context.Context, ip string) (*Response, error) {
-	u, err := url.Parse(c.baseURL)
+	url, err := url.Parse(c.baseURL)
 	if err != nil {
 		return nil, fmt.Errorf("parse base url: %w", err)
 	}
-	u = u.JoinPath(ip)
+	url = url.JoinPath(ip)
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url.String(), nil)
 	if err != nil {
 		return nil, fmt.Errorf("build request: %w", err)
 	}
@@ -90,8 +93,13 @@ func (c *Client) Get(ctx context.Context, ip string) (*Response, error) {
 	}
 
 	var r Response
-	if err := json.NewDecoder(resp.Body).Decode(&u); err != nil {
+	if err := json.NewDecoder(resp.Body).Decode(&r); err != nil {
 		return nil, err
 	}
+
+	if !r.Success {
+		return nil, &APIError{Message: r.Message}
+	}
+
 	return &r, nil
 }
