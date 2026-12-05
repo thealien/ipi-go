@@ -6,10 +6,12 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
+	"ipi/internal/config"
 	"ipi/internal/handler"
 
 	"github.com/go-chi/chi/v5"
@@ -17,8 +19,6 @@ import (
 )
 
 const (
-	httpPort = "3000"
-
 	readHeaderTimeout = 5 * time.Second
 	readTimeout       = 15 * time.Second
 	writeTimeout      = 15 * time.Second
@@ -27,12 +27,17 @@ const (
 	middlewareTimeout = 10 * time.Second
 )
 
-func setupRouter(h *handler.Handler) chi.Router {
+func setupRouter(h *handler.Handler, isProd bool) chi.Router {
 	r := chi.NewRouter()
 
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.Timeout(middlewareTimeout))
+	if isProd {
+		r.Use(middleware.ClientIPFromHeader("X-Real-IP"))
+	} else {
+		r.Use(middleware.ClientIPFromRemoteAddr)
+	}
 
 	r.Get("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("Hello World!"))
@@ -48,11 +53,17 @@ func setupRouter(h *handler.Handler) chi.Router {
 }
 
 func main() {
+	cfg, err := config.Load()
+	if err != nil {
+		slog.Error("config", "error", err)
+		os.Exit(1)
+	}
+
 	h := handler.New()
 
-	r := setupRouter(h)
+	r := setupRouter(h, cfg.IsProduction())
 
-	addr := net.JoinHostPort("localhost", httpPort)
+	addr := net.JoinHostPort(cfg.Host, cfg.Port)
 	server := &http.Server{
 		Addr:              addr,
 		Handler:           r,
@@ -80,7 +91,7 @@ func main() {
 	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancelShutdown()
 
-	err := server.Shutdown(shutdownCtx)
+	err = server.Shutdown(shutdownCtx)
 	if err != nil {
 		slog.Error("Stopping server error", "error", err)
 	}

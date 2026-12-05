@@ -4,9 +4,11 @@ package handler
 
 import (
 	"fmt"
+	"log/slog"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
 )
 
 type Handler struct{}
@@ -16,7 +18,9 @@ func New() *Handler {
 }
 
 func (h *Handler) MyIP(w http.ResponseWriter, r *http.Request) {
-	fmt.Fprint(w, "MyIP")
+	clientIP := middleware.GetClientIP(r.Context())
+	slog.Info("MyIP handler: ", "clientIP", clientIP)
+	fmt.Fprint(w, clientIP)
 }
 
 func (h *Handler) IPInfo(w http.ResponseWriter, r *http.Request) {
