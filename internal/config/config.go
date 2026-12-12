@@ -3,6 +3,8 @@ package config
 
 import (
 	"os"
+
+	"github.com/joho/godotenv"
 )
 
 const (
@@ -21,6 +23,8 @@ func (c Config) IsProduction() bool {
 }
 
 func Load() (Config, error) {
+	godotenv.Load()
+
 	cfg := Config{
 		Env:  getEnv("APP_ENV", "development"),
 		Host: getEnv("HOST", httpHost),
